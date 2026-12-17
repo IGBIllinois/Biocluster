@@ -132,7 +132,9 @@ try:
 	pickleFile = open(stateFile, "rb")
 	[userRecords, userProcess, userLastWarned] = pickle.load(pickleFile)
 	pickleFile.close()
-except IOError or PickleError:
+except (IOError, pickle.PickleError, EOFError, ValueError):
+	# Missing, empty or corrupt state file: start with empty state
+	userRecords, userProcess, userLastWarned = {}, {}, {}
 	print("Could not open previous state. Creating a new one...")
 
 # Slowly cool down the userRecords' temperatures so they will be removed
@@ -165,7 +167,7 @@ child = stdout.split('\n')
 for line in child:
 	if (DEBUG):
 		print(line)
-	match = re.search("\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)", line)
+	match = re.search(r"\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)", line)
 	if (match):
 		PID = match.group(1)
 		user = match.group(2)
@@ -179,7 +181,7 @@ for line in child:
 		# If it is using too much CPU or memory check if it is a real user process.
 		if ((cpuPercent >= cpuLimit) | (memPercent >= memLimit)):
 			if ((process in processesToIgnore) | (args.startswith(tuple(argsToIgnore)))):
-				break
+				continue
 	
 			if (DEBUG):
 				print("\t1. User: " + user + " is over limits: " + str(cpuPercent) + "/" + str(memPercent))
@@ -199,7 +201,7 @@ for line in child:
 			if(user in usersToIgnore):
 				realUser = False
 				if (DEBUG):
-                                      	print("\t2. User to ignore: " + user)
+					print("\t2. User to ignore: " + user)
 			# If it is a real user processes, then increase the temperature for
 			#  this processes by indexing it in the dictionary by username-process.
 			#  This insures that even if the PID changes we'll still find them.
@@ -292,9 +294,9 @@ try:
 	pickleFile = open(stateFile, "wb")
 	pickle.dump([userRecords, userProcess, userLastWarned], pickleFile)
 	pickleFile.close()
-except IOError or PickleError:
+except (IOError, pickle.PickleError):
 	print("ERROR: could not write data to state file " + stateFile)
 
 	
 log.close()
- 
+
